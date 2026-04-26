@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  role          Role      @default(USER)
+  passwordHash  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Vehicle {
+  id           String        @id @default(cuid())
+  vehicleId    String        @unique
+  type         VehicleType
+  status       VehicleStatus @default(IDLE)
+  latitude     Float
+  longitude    Float
+  speed        Float         @default(0)
+  heading      Float         @default(0)
+  batteryLevel Float?
+  lastSeen     DateTime      @default(now())
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  events       MobilityEvent[]
+
+  @@map("vehicles")
+}
+
+model MobilityEvent {
+  id         String    @id @default(cuid())
+  vehicleId  String
+  type       EventType
+  latitude   Float
+  longitude  Float
+  speed      Float
+  data       Json?
+  timestamp  DateTime  @default(now())
+  vehicle    Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("mobility_events")
+  @@index([vehicleId, timestamp])
+}
+
+model TrafficZone {
+  id             String      @id @default(cuid())
+  name           String
+  congestionLevel Int        @default(0) // 0-100
+  latitude       Float
+  longitude      Float
+  radius         Float       // meters
+  updatedAt      DateTime    @updatedAt
+
+  @@map("traffic_zones")
+}
+
+model Route {
+  id          String      @id @default(cuid())
+  name        String
+  originLat   Float
+  originLng   Float
+  destLat     Float
+  destLng     Float
+  distance    Float
+  duration    Float
+  congestion  Float       @default(0)
+  waypoints   Json?
+  createdAt   DateTime    @default(now())
+
+  @@map("routes")
+}
+
+model AnalyticsSnapshot {
+  id               String   @id @default(cuid())
+  timestamp        DateTime @default(now())
+  activeVehicles   Int
+  avgSpeed         Float
+  totalEvents      Int
+  congestionScore  Float
+  alertCount       Int
+
+  @@map("analytics_snapshots")
+  @@index([timestamp])
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  USER
+}
+
+enum VehicleType {
+  BUS
+  TRAM
+  BIKE
+  SCOOTER
+  CAR
+}
+
+enum VehicleStatus {
+  ACTIVE
+  IDLE
+  MAINTENANCE
+  OFFLINE
+}
+
+enum EventType {
+  LOCATION_UPDATE
+  SPEED_CHANGE
+  ALERT
+  GEOFENCE_ENTER
+  GEOFENCE_EXIT
+  BATTERY_LOW
+}
